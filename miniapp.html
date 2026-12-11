@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>FAIRYPROF — заказы</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root{
+    --tif:#0aabab; --tif-d:#088a8a; --tif-l:#e3f6f6;
+    --bg:var(--tg-theme-bg-color,#fff); --bg2:var(--tg-theme-secondary-bg-color,#f3f6f6);
+    --tx:var(--tg-theme-text-color,#1d2828); --hint:var(--tg-theme-hint-color,#7a8a8a);
+    --line:rgba(120,140,140,.18);
+    --red:#e5484d; --red-l:rgba(229,72,77,.12); --amb:#d98a1c; --amb-l:rgba(217,138,28,.13);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;font:15px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg2);color:var(--tx)}
+  header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+  .top{display:flex;align-items:baseline;justify-content:space-between;padding:12px 14px 6px}
+  .top h1{margin:0;font-size:17px;font-weight:700;color:var(--tif)}
+  .top .at{font-size:12px;color:var(--hint)}
+  .tabs{display:flex;gap:4px;padding:0 10px 8px;overflow-x:auto;scrollbar-width:none}
+  .tab{flex:0 0 auto;padding:7px 12px;border-radius:999px;font-size:14px;color:var(--hint);background:var(--bg2);border:0;font-weight:600}
+  .tab.on{background:var(--tif);color:#fff}
+  .tab .n{display:inline-block;min-width:18px;margin-left:4px;padding:0 5px;border-radius:9px;background:rgba(0,0,0,.08);font-size:12px}
+  .tab.on .n{background:rgba(255,255,255,.25)}
+  .filters{display:flex;gap:6px;padding:8px 10px;flex-wrap:wrap;background:var(--bg)}
+  .filters input,.filters select{font:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg2);color:var(--tx)}
+  .filters input{flex:1 1 160px;min-width:0}
+  .chips{display:flex;gap:6px;padding:0 10px 10px;background:var(--bg);overflow-x:auto;scrollbar-width:none}
+  .chip{flex:0 0 auto;font-size:13px;padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:var(--bg);color:var(--tx)}
+  .chip.on{border-color:var(--tif);color:var(--tif);background:var(--tif-l)}
+  main{padding:8px 8px 96px}
+  .card{background:var(--bg);border-radius:12px;margin-bottom:6px;padding:10px 12px;display:flex;gap:10px;align-items:flex-start}
+  .card.sel{box-shadow:inset 0 0 0 2px var(--tif)}
+  .cb{width:22px;height:22px;flex:0 0 22px;margin-top:2px;border-radius:6px;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px}
+  .card.sel .cb{background:var(--tif);border-color:var(--tif)}
+  .body{flex:1;min-width:0}
+  .name{font-weight:600;font-size:14.5px;word-wrap:break-word}
+  .meta{font-size:12.5px;color:var(--hint);margin-top:3px;display:flex;flex-wrap:wrap;gap:4px 10px}
+  .badge{display:inline-block;font-size:11.5px;font-weight:600;padding:1px 7px;border-radius:6px}
+  .b-out{background:var(--red-l);color:var(--red)} .b-crit{background:var(--amb-l);color:var(--amb)}
+  .b-re{background:var(--tif-l);color:var(--tif-d)} .b-q{background:rgba(120,120,255,.12);color:#5b5bd6}
+  .abc{font-weight:700;color:var(--tx)}
+  .qty{display:flex;align-items:center;gap:2px;flex:0 0 auto}
+  .qty button{width:30px;height:30px;border-radius:8px;border:0;background:var(--bg2);color:var(--tx);font-size:18px;line-height:1}
+  .qty input{width:46px;height:30px;text-align:center;font:inherit;font-weight:700;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--tx)}
+  .x{border:0;background:none;color:var(--hint);font-size:20px;padding:0 4px}
+  .group{font-size:12.5px;font-weight:700;color:var(--hint);margin:12px 4px 6px;text-transform:uppercase;letter-spacing:.03em}
+  .empty{text-align:center;color:var(--hint);padding:40px 20px}
+  .bar{position:fixed;left:0;right:0;bottom:0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line);display:flex;gap:8px;align-items:center;z-index:6}
+  .bar .info{flex:1;font-size:13px;color:var(--hint)}
+  .btn{border:0;border-radius:12px;padding:12px 16px;font:inherit;font-weight:700;background:var(--tif);color:#fff}
+  .btn:disabled{opacity:.4}
+  .btn.ghost{background:var(--bg2);color:var(--tx)}
+  .more{display:block;margin:10px auto;border:0;background:none;color:var(--tif);font:inherit;font-weight:600}
+  .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#1d2828;color:#fff;padding:9px 14px;border-radius:10px;font-size:14px;opacity:0;transition:.2s;pointer-events:none;z-index:9;max-width:90%}
+  .toast.on{opacity:1}
+  .tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-bottom:8px}
+  .tile{background:var(--bg);border-radius:12px;padding:10px 12px;border:2px solid transparent;text-align:left;font:inherit;color:var(--tx)}
+  .tile.on{border-color:var(--tif)}
+  .tile .num{font-size:22px;font-weight:800;color:var(--tif)}
+  .tile.warn .num{color:var(--amb)} .tile.danger .num{color:var(--red)}
+  .tile .lbl{font-size:12.5px;color:var(--hint);margin-top:2px}
+  .err{margin:20px;padding:14px;border-radius:12px;background:var(--red-l);color:var(--red)}
+</style>
+</head>
+<body>
+<header>
+  <div class="top"><h1>Заказы FAIRYPROF</h1><span class="at" id="at"></span></div>
+  <div class="tabs" id="tabs">
+    <button class="tab on" data-t="need">Заказать<span class="n" id="nNeed">0</span></button>
+    <button class="tab" data-t="cart">Корзина<span class="n" id="nCart">0</span></button>
+    <button class="tab" data-t="ordered">Заказано<span class="n" id="nOrd">0</span></button>
+    <button class="tab" data-t="stats">Анализ</button>
+  </div>
+</header>
+<div id="filt">
+  <div class="filters">
+    <input id="q" type="search" placeholder="Поиск по названию">
+    <select id="abc"><option value="">ABC: все</option><option>A</option><option>B</option><option>C</option></select>
+  </div>
+  <div class="chips" id="chips"></div>
+</div>
+<main id="list"></main>
+<div class="bar" id="bar"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const tg = window.Telegram && Telegram.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt = n => { n = Number(n)||0; return Number.isInteger(n) ? String(n) : n.toFixed(1); };
+
+let S = {rows:[], cart:[], ordered:[], at:null, branch:false};
+let tab = 'need', chip = 'all', view = 'top', shown = 60;
+const picked = new Map(); // name -> qty, выбранные на вкладке «Заказать»/«Все товары»
+
+async function api(path, body){
+  const r = await fetch(path, {
+    method: body ? 'POST' : 'GET',
+    headers: {'Content-Type':'application/json', 'X-Init-Data': tg ? tg.initData : ''},
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const j = await r.json().catch(()=>({error:'Сервер не ответил'}));
+  if (!r.ok || j.error) throw new Error(j.error || ('Ошибка ' + r.status));
+  return j;
+}
+function toast(t){ const el=$('toast'); el.textContent=t; el.classList.add('on'); clearTimeout(toast.t); toast.t=setTimeout(()=>el.classList.remove('on'),2200); }
+function haptic(){ try{ tg && tg.HapticFeedback.impactOccurred('light'); }catch(e){} }
+
+async function load(){
+  try{
+    S = await api('/api/state');
+  }catch(e){
+    $('list').innerHTML = `<div class="err">${esc(e.message)}</div>`;
+    $('bar').style.display='none';
+    return;
+  }
+  $('at').textContent = S.at ? 'расчёт от ' + new Date(S.at*1000).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : 'пришли боту остатки и продажи';
+  render();
+}
+
+const STATUS = {out:['нет на складе','b-out'], critical:['критично мало','b-crit'], reorder:['пора заказать','b-re'],
+                ok:['ок',''], dead:['не продаётся',''], unknown:['нет в остатках','']};
+const RANK = {out:0, critical:1, reorder:2, ok:3, unknown:4, dead:5};
+
+function needRows(){
+  return S.rows.filter(r => r.toOrder > 0)
+    .sort((a,b) => (RANK[a.status]-RANK[b.status]) || ((a.daysLeft??1e9)-(b.daysLeft??1e9)) || b.velocity-a.velocity);
+}
+// Вкладка «Анализ» — то же, что было на сайте: топ, антитоп, ниже минимума, перебросить…
+const VIEWS = {
+  top:     ['Топ продаж',        rs => rs.filter(r=>r.sold>0).sort((a,b)=>b.sold-a.sold)],
+  worst:   ['Антитоп',           rs => rs.filter(r=>r.stock>0).sort((a,b)=>a.sold-b.sold || b.stock-a.stock)],
+  belowmin:['Ниже минимума',     rs => rs.filter(r=>r.belowMinStock).sort((a,b)=>(a.stock-(a.minStock||0))-(b.stock-(b.minStock||0)))],
+  branch:  ['Перебросить',       rs => rs.filter(r=>r.branchImbalance).sort((a,b)=>a.name.localeCompare(b.name,'ru'))],
+  unknown: ['Нет в остатках',    rs => rs.filter(r=>r.status==='unknown').sort((a,b)=>b.sold-a.sold)],
+  all:     ['Все товары',        rs => rs.slice().sort((a,b)=>a.name.localeCompare(b.name,'ru'))],
+};
+function statsBase(){ return VIEWS[view][1](S.rows); }
+function baseRows(){ return tab==='need' ? needRows() : statsBase(); }
+
+function tiles(){
+  const R = S.rows, n = f => R.filter(f).length;
+  const t = [
+    ['all',      R.length, 'товаров в выгрузке', ''],
+    [null,       n(r=>r.toOrder>0), 'нужно заказать', 'warn'],
+    [null,       n(r=>r.status==='critical'||r.status==='out'), 'критично мало / закончилось', 'danger'],
+    ['worst',    n(r=>r.sold===0), 'не продавались совсем', ''],
+    ['unknown',  n(r=>r.status==='unknown'), 'продавались, но нет в остатках', 'warn'],
+    ['belowmin', n(r=>r.belowMinStock), 'ниже своего минимума', 'danger'],
+  ];
+  if (S.branch) t.push(['branch', n(r=>r.branchImbalance), 'можно перебросить между филиалами', 'warn']);
+  return `<div class="tiles">${t.filter(x=>x[1]||!x[0]||x[0]==='all').map(([v,num,lbl,cls]) =>
+    `<button class="tile ${cls} ${v&&v===view?'on':''}" data-v="${v||'need'}"><div class="num">${num}</div><div class="lbl">${lbl}</div></button>`).join('')}</div>`;
+}
+
+function filtered(rows){
+  const q = $('q').value.trim().toLowerCase(), abc = $('abc').value;
+  return rows.filter(r => (!q || r.name.toLowerCase().includes(q)) && (!abc || r.abc===abc) &&
+    (tab!=='need' || chip==='all' || (chip==='hist' ? r.velocitySource==='history' : chip==='branch' ? r.branchImbalance : r.status===chip)));
+}
+
+function chipsFor(rows){
+  const c = s => rows.filter(r=>r.status===s).length;
+  const list = [['all','Все',rows.length],['out','Нет на складе',c('out')],['critical','Критично',c('critical')],['reorder','Пора заказать',c('reorder')]];
+  const h = rows.filter(r=>r.velocitySource==='history').length; if (h) list.push(['hist','По истории',h]);
+  if (S.branch){ const b = rows.filter(r=>r.branchImbalance).length; if (b) list.push(['branch','Перебросить',b]); }
+  $('chips').innerHTML = list.filter(x=>x[0]==='all'||x[2]).map(([k,t,n]) =>
+    `<button class="chip ${chip===k?'on':''}" data-c="${k}">${t} · ${n}</button>`).join('');
+}
+
+function metaLine(r){
+  const st = STATUS[r.status] || ['',''];
+  const m = [];
+  if (st[1]) m.push(`<span class="badge ${st[1]}">${st[0]}${r.velocitySource==='history'?' · по истории':''}</span>`);
+  m.push(`<span><span class="abc">${esc(r.abc)}</span></span>`);
+  m.push(`<span>остаток ${fmt(r.stock)}${S.branch?` (Ош ${fmt(r.stockOsh)} · Бшк ${fmt(r.stockBishkek)})`:''}</span>`);
+  if (r.daysLeft!=null && r.velocity>0 && r.stock>0) m.push(`<span>хватит ~${Math.round(r.daysLeft)} дн.</span>`);
+  m.push(`<span>продано ${fmt(r.sold)}</span>`);
+  if (r.minStock) m.push(`<span>мин ${fmt(r.minStock)}</span>`);
+  if (r.cart) m.push(`<span class="badge b-q">в корзине ${fmt(r.cart)}</span>`);
+  if (r.ordered) m.push(`<span class="badge b-q">заказано ${fmt(r.ordered)}</span>`);
+  if (r.received) m.push(`<span class="badge b-q">пришло ${fmt(r.received)}</span>`);
+  if (S.branch && r.branchImbalance) m.push(`<span>⇄ ${fmt(r.transferQty)} из ${esc(r.transferFrom)} в ${esc(r.transferTo)}</span>`);
+  return m.join('');
+}
+
+function pickCard(r, defQty){
+  const sel = picked.has(r.name), q = sel ? picked.get(r.name) : defQty;
+  return `<div class="card ${sel?'sel':''}" data-n="${esc(r.name)}">
+    <div class="cb">${sel?'✓':''}</div>
+    <div class="body"><div class="name">${esc(r.name)}</div><div class="meta">${metaLine(r)}</div></div>
+    <div class="qty"><button data-d="-1">−</button><input inputmode="numeric" value="${fmt(q)}"><button data-d="1">+</button></div>
+  </div>`;
+}
+
+function render(){
+  $('nNeed').textContent = needRows().length;
+  $('nCart').textContent = S.cart.length;
+  $('nOrd').textContent = S.ordered.length;
+  $('filt').style.display = (tab==='need'||tab==='stats') ? '' : 'none';
+  const L = $('list'), B = $('bar');
+  B.style.display = '';
+
+  if (tab==='need' || tab==='stats'){
+    const base = baseRows();
+    if (tab==='need') chipsFor(base);
+    else $('chips').innerHTML = Object.entries(VIEWS).map(([k,[t]]) =>
+      `<button class="chip ${view===k?'on':''}" data-view="${k}">${t}</button>`).join('');
+    const rows = filtered(base);
+    const head = tab==='stats' && S.rows.length ? tiles() : '';
+    if (!S.rows.length) L.innerHTML = `<div class="empty">Пока нет расчёта.<br>Пришли боту остатки и продажи из Aynur.</div>`;
+    else if (!rows.length) L.innerHTML = head + `<div class="empty">${tab==='need'?'Всё уже в корзине или заказано 👍':'Ничего не найдено'}</div>`;
+    else {
+      L.innerHTML = head + rows.slice(0, shown).map(r => pickCard(r, tab==='need' ? r.toOrder : Math.max(1, r.toOrder))).join('')
+        + (rows.length > shown ? `<button class="more" id="more">Показать ещё (${rows.length-shown})</button>` : '');
+    }
+    const n = picked.size, units = [...picked.values()].reduce((a,b)=>a+b,0);
+    const visible = rows.slice(0, shown);
+    B.innerHTML = `<button class="btn ghost" id="selAll">${visible.length && visible.every(r=>picked.has(r.name))?'Снять':'Выбрать все'}</button>
+      <div class="info">${n?`Выбрано ${n} · ${fmt(units)} шт.`:'Отметь товары'}</div>
+      <button class="btn" id="toCart" ${n?'':'disabled'}>В корзину</button>`;
+  }
+  else if (tab==='cart'){
+    if (!S.cart.length) L.innerHTML = `<div class="empty">Корзина пустая.<br>Отметь товары на вкладке «Заказать».</div>`;
+    else L.innerHTML = S.cart.map(c => {
+      const r = S.rows.find(x=>x.name===c.name);
+      return `<div class="card" data-n="${esc(c.name)}" data-k="cart">
+        <div class="body"><div class="name">${esc(c.name)}</div><div class="meta">${r?metaLine({...r,cart:0}):''}${c.since?`<span>в корзине с ${new Date(c.since*1000).toLocaleDateString('ru-RU')}</span>`:''}</div></div>
+        <div class="qty"><button data-d="-1">−</button><input inputmode="numeric" value="${fmt(c.qty)}"><button data-d="1">+</button></div>
+        <button class="x" data-del="1">×</button></div>`;
+    }).join('');
+    const units = S.cart.reduce((a,c)=>a+c.qty,0);
+    B.innerHTML = `<div class="info">${S.cart.length} поз. · ${fmt(units)} шт.<br>Отправил поставщику — нажми:</div>
+      <button class="btn" id="doOrder" ${S.cart.length?'':'disabled'}>Заказано ✓</button>`;
+  }
+  else if (tab==='ordered'){
+    if (!S.ordered.length) L.innerHTML = `<div class="empty">Нет заказов в пути.</div>`;
+    else {
+      let html = '', last = null;
+      for (const o of S.ordered){
+        const g = o.orderNo ? `Заказ №${o.orderNo}${o.at?' · '+new Date(o.at*1000).toLocaleDateString('ru-RU'):''}` : 'Без номера';
+        if (g !== last){ html += `<div class="group">${g}</div>`; last = g; }
+        html += `<div class="card" data-n="${esc(o.name)}" data-k="ordered">
+          <div class="body"><div class="name">${esc(o.name)}</div><div class="meta"><span>ждём ${fmt(o.qty)} шт.</span></div></div>
+          <div class="qty"><button data-d="-1">−</button><input inputmode="numeric" value="${fmt(o.qty)}"><button data-d="1">+</button></div>
+          <button class="x" data-del="1" title="Пришло / убрать">×</button></div>`;
+      }
+      L.innerHTML = html;
+    }
+    B.innerHTML = `<div class="info">Закрываются сами, когда кидаешь боту приходную накладную (PDF). × — убрать вручную.</div>`;
+  }
+}
+
+// ---------- события ----------
+$('tabs').addEventListener('click', e => {
+  const t = e.target.closest('.tab'); if (!t) return;
+  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on', x===t));
+  tab = t.dataset.t; chip = 'all'; view = 'top'; shown = 60; picked.clear(); render(); window.scrollTo(0,0);
+});
+$('chips').addEventListener('click', e => {
+  const c=e.target.closest('.chip'); if(!c) return;
+  if (c.dataset.view){ view=c.dataset.view; } else chip=c.dataset.c;
+  shown=60; render();
+});
+$('q').addEventListener('input', ()=>{ shown=60; render(); });
+$('abc').addEventListener('change', ()=>{ shown=60; render(); });
+
+const saveTimers = {};
+function saveQty(kind, name, qty){
+  clearTimeout(saveTimers[name]);
+  saveTimers[name] = setTimeout(async ()=>{
+    try{ await api(kind==='cart'?'/api/cart/set':'/api/ordered/set', {name, qty}); await load(); }
+    catch(e){ toast(e.message); }
+  }, 600);
+}
+
+$('list').addEventListener('click', async e => {
+  if (e.target.id === 'more'){ shown += 60; render(); return; }
+  const tile = e.target.closest('.tile');
+  if (tile){
+    if (tile.dataset.v === 'need'){ document.querySelector('.tab[data-t="need"]').click(); return; }
+    view = tile.dataset.v; shown = 60; render(); return;
+  }
+  const card = e.target.closest('.card'); if (!card) return;
+  const name = card.dataset.n, kind = card.dataset.k, inp = card.querySelector('.qty input');
+  if (e.target.closest('.qty')){
+    const d = e.target.dataset.d; if (!d) return;
+    const v = Math.max(kind ? 0 : 1, (parseFloat(inp.value)||0) + Number(d));
+    inp.value = v; haptic();
+    if (kind) saveQty(kind, name, v);
+    else { picked.set(name, v); card.classList.add('sel'); card.querySelector('.cb').textContent='✓'; render(); }
+    return;
+  }
+  if (e.target.dataset.del){
+    try{ await api(kind==='cart'?'/api/cart/set':'/api/ordered/set', {name, qty:0}); haptic(); await load(); toast(kind==='cart'?'Убрано из корзины':'Убрано из заказанных'); }
+    catch(err){ toast(err.message); }
+    return;
+  }
+  if (!kind){
+    if (picked.has(name)) picked.delete(name); else picked.set(name, parseFloat(inp.value)||1);
+    haptic(); render();
+  }
+});
+$('list').addEventListener('change', e => {
+  if (!e.target.matches('.qty input')) return;
+  const card = e.target.closest('.card'), name = card.dataset.n, kind = card.dataset.k;
+  const v = Math.max(0, parseFloat(e.target.value)||0);
+  if (kind) saveQty(kind, name, v);
+  else if (v > 0){ picked.set(name, v); render(); }
+});
+$('bar').addEventListener('click', async e => {
+  if (e.target.id === 'selAll'){
+    const vis = filtered(baseRows()).slice(0, shown);
+    if (vis.every(r=>picked.has(r.name))) vis.forEach(r=>picked.delete(r.name));
+    else vis.forEach(r=>{ if(!picked.has(r.name)) picked.set(r.name, tab==='need'?r.toOrder:Math.max(1,r.toOrder)); });
+    render(); return;
+  }
+  if (e.target.id === 'toCart'){
+    const items = [...picked].map(([name, qty]) => ({name, qty}));
+    e.target.disabled = true;
+    try{ const r = await api('/api/cart/add', {items}); picked.clear(); await load(); toast(`В корзине +${r.added}`); haptic(); }
+    catch(err){ toast(err.message); e.target.disabled = false; }
+    return;
+  }
+  if (e.target.id === 'doOrder'){
+    const go = async () => {
+      try{ const r = await api('/api/order', {}); await load(); toast(`Заказ №${r.no}: ${r.lines} поз. — файл пришёл в чат`); haptic(); }
+      catch(err){ toast(err.message); }
+    };
+    if (tg && tg.showConfirm) tg.showConfirm('Отметить всю корзину как заказанную?', ok => ok && go());
+    else if (confirm('Отметить всю корзину как заказанную?')) go();
+  }
+});
+
+load();
+</script>
+</body>
+</html>

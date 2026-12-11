@@ -127,6 +127,9 @@ def build_items_two_files(stock_path, sales_path):
     branch_available = stock_map_cols["stockOsh"] is not None and stock_map_cols["stockBishkek"] is not None
     s_low = [h.lower() for h in s_headers]
     group_col = s_low.index("группа") if "группа" in s_low else None
+    # «Мин. остаток» из карточки товара в Aynur — если там стоит число > 0,
+    # бот берёт его вместо своего авто-минимума.
+    min_col = next((i for i, h in enumerate(s_low) if h in ("мин. остаток", "минимальный остаток")), None)
 
     stock_map = {}
     for r in s_rows:
@@ -138,7 +141,9 @@ def build_items_two_files(stock_path, sales_path):
         if is_excluded(name, r[group_col] if group_col is not None else ""):
             continue
         key = norm_name(name)
-        entry = stock_map.setdefault(key, {"name": name, "stock": 0.0, "stockOsh": 0.0, "stockBishkek": 0.0})
+        entry = stock_map.setdefault(key, {"name": name, "stock": 0.0, "stockOsh": 0.0, "stockBishkek": 0.0, "aynurMin": 0.0})
+        if min_col is not None:
+            entry["aynurMin"] = max(entry["aynurMin"], parse_num(r[min_col]))
         entry["stock"] += parse_num(r[stock_map_cols["stock"]])
         if branch_available:
             entry["stockOsh"] += parse_num(r[stock_map_cols["stockOsh"]])
@@ -171,6 +176,7 @@ def build_items_two_files(stock_path, sales_path):
             "sold": v["sold"] if v else 0.0,
             "revenue": v["revenue"] if v else 0.0,
             "noStockData": no_stock_data,
+            "aynurMin": s["aynurMin"] if s else 0.0,
         }
         if branch_available:
             item["stockOsh"] = s["stockOsh"] if s else 0.0
@@ -215,8 +221,9 @@ def calculate(items, settings, min_stock_overrides, branch_available):
     for it in items:
         m = merged.setdefault(it["name"], {
             "name": it["name"], "stock": 0.0, "sold": 0.0, "revenue": 0.0,
-            "stockOsh": 0.0, "stockBishkek": 0.0, "noStockData": False,
+            "stockOsh": 0.0, "stockBishkek": 0.0, "noStockData": False, "aynurMin": 0.0,
         })
+        m["aynurMin"] = max(m["aynurMin"], it.get("aynurMin", 0.0))
         m["stock"] += it["stock"]
         m["sold"] += it["sold"]
         m["revenue"] += it.get("revenue", 0.0)
@@ -302,9 +309,13 @@ def _attach_abc_and_min_stock(computed, min_stock_overrides, auto_min_days):
             m = min_stock_overrides[key]
             min_stock = None if m is None else float(m)
         else:
-            avg_daily = AVG_DAILY_HISTORY.get(key)
+            # Товар продавался в последние ~полгода (или в этом периоде)? Если нет —
+            # скорее всего, его больше не возят, и порог не нужен.
             recent = (not RECENT_SOLD) or key in RECENT_SOLD or it["sold"] > 0
-            if avg_daily and auto_min_days > 0 and recent:
+            avg_daily = AVG_DAILY_HISTORY.get(key)
+            if it.get("aynurMin", 0) > 0 and recent:
+                min_stock = it["aynurMin"]  # задан вручную в карточке товара в Aynur
+            elif avg_daily and auto_min_days > 0 and recent:
                 min_stock = round(avg_daily * auto_min_days)
                 auto = True
         it["minStock"] = min_stock
